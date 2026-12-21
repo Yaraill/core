@@ -36,6 +36,7 @@ from homeassistant.core import (
     callback,
     valid_entity_id,
 )
+from homeassistant.core_config import DATA_CUSTOMIZE
 from homeassistant.exceptions import MaxLengthExceeded
 from homeassistant.helpers import (
     area_registry as ar,
@@ -45,6 +46,7 @@ from homeassistant.helpers import (
     issue_registry as ir,
     label_registry as lr,
 )
+from homeassistant.helpers.entity_values import EntityValues
 from homeassistant.helpers.event import async_track_entity_registry_updated_event
 from homeassistant.helpers.typing import Undefined
 from homeassistant.util.dt import utc_from_timestamp, utcnow
@@ -4393,6 +4395,43 @@ async def test_restore_states(
     assert hass.states.get("light.simple") is None
     assert hass.states.get("light.disabled") is None
     assert hass.states.get("light.all_info_set") is None
+
+
+async def test_restore_states_applies_customize(
+    hass: HomeAssistant, entity_registry: er.EntityRegistry
+) -> None:
+    """Test restoring states applies customize overrides."""
+    hass.set_state(CoreState.not_running)
+    customize: dict[str, dict[str, Any]] = {
+        "sensor.customized": {
+            "state_class": None,
+            "friendly_name": "Custom Name",
+            "icon": "mdi:custom",
+        }
+    }
+    hass.data[DATA_CUSTOMIZE] = EntityValues(customize)
+
+    entity_registry.async_get_or_create(
+        "sensor",
+        "mock",
+        "1234",
+        suggested_object_id="customized",
+        capabilities={"state_class": "measurement"},
+        original_name="Original Name",
+        original_icon="mdi:original",
+    )
+
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_START, {})
+    await hass.async_block_till_done()
+
+    state = hass.states.get("sensor.customized")
+    assert state is not None
+    assert state.state == STATE_UNAVAILABLE
+    assert state.attributes["restored"] is True
+    assert "state_class" in state.attributes
+    assert state.attributes["state_class"] is None
+    assert state.attributes["friendly_name"] == "Custom Name"
+    assert state.attributes["icon"] == "mdi:custom"
 
 
 @pytest.mark.parametrize(

@@ -42,6 +42,7 @@ from homeassistant.core import (
     valid_entity_id,
     verify_event_loop_thread,
 )
+from homeassistant.core_config import DATA_CUSTOMIZE
 from homeassistant.exceptions import MaxLengthExceeded
 from homeassistant.loader import async_suggest_report_issue
 from homeassistant.util import slugify, uuid as uuid_util
@@ -522,6 +523,14 @@ class RegistryEntry:
 
         if self.unit_of_measurement is not None:
             attrs[EntityStateAttribute.UNIT_OF_MEASUREMENT] = self.unit_of_measurement
+
+        try:
+            custom = hass.data[DATA_CUSTOMIZE].get(self.entity_id)
+        except KeyError:
+            pass
+        else:
+            if custom:
+                attrs |= custom
 
         hass.states.async_set(self.entity_id, STATE_UNAVAILABLE, attrs)
 
