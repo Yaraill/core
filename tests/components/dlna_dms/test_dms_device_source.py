@@ -11,7 +11,7 @@ import pytest
 from homeassistant.components import media_source, ssdp
 from homeassistant.components.dlna_dms.const import DLNA_SORT_CRITERIA, DOMAIN
 from homeassistant.components.dlna_dms.dms import DidlPlayMedia
-from homeassistant.components.media_player import BrowseError
+from homeassistant.components.media_player import BrowseError, MediaClass
 from homeassistant.components.media_source import BrowseMediaSource, Unresolvable
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.service_info.ssdp import SsdpServiceInfo
@@ -881,3 +881,37 @@ async def test_can_play(hass: HomeAssistant, dms_device_mock: Mock) -> None:
     for idx, info_can_play in enumerate(protocol_infos):
         protocol_info, can_play = info_can_play
         assert result.children[idx + 1].can_play is can_play, f"Checked {protocol_info}"
+
+
+async def test_media_class_fallback(hass: HomeAssistant, dms_device_mock: Mock) -> None:
+    """Test vendor-extended and unknown UPnP classes fall back to valid MediaClass."""
+    vendor_show = didl_lite.Container(id="1", restricted="false", title="Show")
+    vendor_show.upnp_class = "object.container.album.videoAlbum.videoBroadcastShow"
+
+    vendor_video = didl_lite.Item(id="2", restricted="false", title="Clip")
+    vendor_video.upnp_class = "object.item.videoItem.customVendorVideo"
+
+    unknown_container = didl_lite.Container(id="3", restricted="false", title="Folder")
+    unknown_container.upnp_class = "custom.unknown.container"
+
+    unknown_item = didl_lite.Item(id="4", restricted="false", title="Thing")
+    unknown_item.upnp_class = "custom.unknown.item"
+
+    search_results: BrowseResultList = [
+        vendor_show,
+        vendor_video,
+        unknown_container,
+        unknown_item,
+    ]
+    dms_device_mock.async_search_directory.return_value = DmsDevice.BrowseResult(
+        search_results, len(search_results), len(search_results), 0
+    )
+
+    result = await async_browse_media(hass, "?query")
+    assert result.children
+    assert [child.media_class for child in result.children] == [
+        MediaClass.ALBUM,
+        MediaClass.VIDEO,
+        MediaClass.DIRECTORY,
+        MediaClass.URL,
+    ]

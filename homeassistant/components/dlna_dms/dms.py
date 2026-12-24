@@ -594,7 +594,7 @@ class DmsDeviceSource:
         return BrowseMediaSource(
             domain=DOMAIN,
             identifier=self._make_identifier(Action.OBJECT, item.id),
-            media_class=MEDIA_CLASS_MAP.get(item.upnp_class, ""),
+            media_class=_media_class_for_item(item),
             media_content_type=media_content_type,
             title=title,
             can_play=can_play,
@@ -698,3 +698,20 @@ def _esc_quote(contents: str) -> str:
     See ContentDirectory:v4, section 4.1.2.
     """
     return contents.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _media_class_for_item(item: didl_lite.DidlObject) -> MediaClass:
+    """Return a Home Assistant MediaClass for a DIDL-Lite object.
+
+    Walks up the dot-separated UPnP class hierarchy for vendor-extended
+    subclasses, falling back to DIRECTORY for containers and URL for items so
+    media_class is never empty.
+    """
+    upnp_class = item.upnp_class or ""
+    while upnp_class:
+        if media_class := MEDIA_CLASS_MAP.get(upnp_class):
+            return media_class
+        upnp_class, _, _ = upnp_class.rpartition(".")
+    if isinstance(item, didl_lite.Container):
+        return MediaClass.DIRECTORY
+    return MediaClass.URL
