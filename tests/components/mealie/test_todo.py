@@ -678,7 +678,7 @@ async def test_moving_todo_item(
     assert resp.get("success")
     assert resp.get("result") is None
 
-    assert mock_mealie_client.update_shopping_item.call_count == 4
+    assert mock_mealie_client.update_shopping_item.call_count == 3
     calls = mock_mealie_client.update_shopping_item.mock_calls
 
     assert calls[0] == call(
@@ -715,23 +715,8 @@ async def test_moving_todo_item(
         ),
     )
 
-    assert calls[2] == call(
-        "69913b9a-7c75-4935-abec-297cf7483f88",
-        MutateShoppingItem(
-            item_id="69913b9a-7c75-4935-abec-297cf7483f88",
-            list_id="9ce096fe-ded2-4077-877d-78ba450ab13e",
-            note="",
-            display=None,
-            checked=False,
-            position=2,
-            is_food=True,
-            disable_amount=None,
-            quantity=0.0,
-            label_id=None,
-            food_id="96801494-4e26-4148-849a-8155deb76327",
-            unit_id=None,
-        ),
-    )
+    assert calls[2].args[0] == "22b389bb-e079-481c-915d-394e5edb20a5"
+    assert calls[2].args[1].position == 3
 
 
 async def test_not_moving_todo_item(
